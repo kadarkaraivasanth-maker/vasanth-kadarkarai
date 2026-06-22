@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VASANTH_KADARKARAI :: root@netsec</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;800&family=Bebas+Neue&family=Oxanium:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#070a09;
+    --bg-panel:#0c1210;
+    --bg-panel-2:#0f1715;
+    --border:#1d2b26;
+    --border-bright:#274038;
+    --green:#39ff8f;
+    --green-dim:#1b8f54;
+    --cyan:#3ee8ff;
+    --cyan-dim:#1f8aa3;
+    --amber:#ffb347;
+    --amber-dim:#a8702a;
+    --text:#cfe8d8;
+    --text-dim:#6f8a7d;
+    --red:#ff5c5c;
+    --mono: 'JetBrains Mono', monospace;
+    --display: 'Bebas Neue', sans-serif;
+    --utility: 'Oxanium', sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:var(--mono);
+    overflow-x:hidden;
+    cursor:default;
+  }
+  ::selection{ background:var(--green); color:#000; }
+
+  /* scrollbar */
+  ::-webkit-scrollbar{ width:10px; }
+  ::-webkit-scrollbar-track{ background:var(--bg); }
+  ::-webkit-scrollbar-thumb{ background:var(--border-bright); border-radius:0; }
+  ::-webkit-scrollbar-thumb:hover{ background:var(--green-dim); }
+
+  /* ===================== BOOT SCREEN ===================== */
+  #boot{
+    position:fixed; inset:0; background:#020403; color:var(--green);
+    z-index:9999; font-family:var(--mono); font-size:13px; line-height:1.5;
+    padding:28px 32px; white-space:pre-wrap; overflow:hidden;
+  }
+  #boot::before{
+    content:""; position:absolute; inset:0;
+    background:repeating-linear-gradient(0deg, rgba(57,255,143,0.04) 0px, rgba(57,255,143,0.04) 1px, transparent 1px, transparent 3px);
+    pointer-events:none; mix-blend-mode:overlay;
+  }
+  #boot-log{ max-width:900px; }
+  .boot-line{ opacity:0; animation: bootIn 0.05s forwards; }
+  .boot-ok{ color:var(--green); }
+  .boot-warn{ color:var(--amber); }
+  .boot-bar{ display:inline-block; }
+  @keyframes bootIn{ to{ opacity:1; } }
+  #boot-cursor{
+    display:inline-block; width:8px; height:14px; background:var(--green);
+    animation: blink 0.9s steps(1) infinite; vertical-align:middle;
+  }
+  @keyframes blink{ 50%{ opacity:0; } }
+  #boot.hide{
+    animation: bootOut 0.5s ease forwards;
+  }
+  @keyframes bootOut{ to{ opacity:0; visibility:hidden; } }
+
+  /* ===================== SCANLINE / NOISE OVERLAY ===================== */
+  .crt-overlay{
+    position:fixed; inset:0; pointer-events:none; z-index:50;
+    background:
+      repeating-linear-gradient(0deg, rgba(0,0,0,0) 0px, rgba(0,0,0,0) 2px, rgba(0,255,150,0.018) 3px),
+      radial-gradient(ellipse at center, transparent 60%, rgba(0,0,0,0.45) 100%);
+  }
+
+  /* ===================== NAVBAR ===================== */
+  #app{ opacity:0; transition: opacity .6s ease; }
+  #app.show{ opacity:1; }
+
+  .navbar{
+    position:sticky; top:0; z-index:40;
+    display:flex; align-items:center; justify-content:space-between;
+    padding:10px 22px;
+    background:rgba(7,10,9,0.92);
+    backdrop-filter:blur(6px);
+    border-bottom:1px solid var(--border);
+  }
+  .nav-left{ display:flex; align-items:center; gap:10px; }
+  .traffic{ display:flex; gap:6px; }
+  .dot{ width:11px; height:11px; border-radius:50%; }
+  .dot.r{ background:#ff5f56; }
+  .dot.y{ background:#ffbd2e; }
+  .dot.g{ background:#27c93f; }
+  .nav-title{
+    font-family:var(--utility); font-size:12px; letter-spacing:2px;
+    color:var(--text-dim); text-transform:uppercase;
+  }
+  .nav-title b{ color:var(--green); }
+  .nav-links{ display:flex; gap:22px; }
+  .nav-links a{
+    color:var(--text-dim); text-decoration:none; font-family:var(--utility);
+    font-size:12.5px; letter-spacing:1.5px; text-transform:uppercase;
+    position:relative; padding-bottom:3px; transition:color .2s;
+  }
+  .nav-links a::before{ content:"./"; color:var(--green-dim); }
+  .nav-links a:hover{ color:var(--cyan); }
+  .nav-links a:hover::before{ color:var(--cyan); }
+  .nav-right{ display:flex; align-items:center; gap:16px; }
+  #clock{
+    font-family:var(--mono); font-size:12.5px; color:var(--amber);
+    letter-spacing:1px; border:1px solid var(--border-bright);
+    padding:4px 10px; background:var(--bg-panel);
+  }
+  .status-pill{
+    display:flex; align-items:center; gap:6px; font-size:11px;
+    color:var(--green); font-family:var(--utility); letter-spacing:1px;
+  }
+  .pulse-dot{
+    width:7px; height:7px; border-radius:50%; background:var(--green);
+    box-shadow:0 0 8px var(--green); animation: pulse 1.6s ease-in-out infinite;
+  }
+  @keyframes pulse{ 0%,100%{ opacity:1; } 50%{ opacity:.25; } }
+
+  @media (max-width:820px){
+    .nav-links{ display:none; }
+  }
+
+  /* ===================== LAYOUT HELPERS ===================== */
+  section{ padding:90px 6vw 70px; max-width:1280px; margin:0 auto; position:relative; }
+  .eyebrow{
+    font-family:var(--utility); font-size:12px; letter-spacing:4px;
+    color:var(--cyan); text-transform:uppercase; display:flex; align-items:center; gap:10px;
+    margin-bottom:14px;
+  }
+  .eyebrow::before{ content:"//"; color:var(--green-dim); }
+  .eyebrow .line{ flex:1; height:1px; background:var(--border-bright); }
+  .sec-title{
+    font-family:var(--display); font-size:clamp(34px,5vw,56px);
+    letter-spacing:2px; color:var(--text); margin:0 0 28px 0; text-transform:uppercase;
+  }
+  .sec-title span{ color:var(--green); }
+
+  /* ===================== HERO ===================== */
+  .hero{
+    min-height:92vh; display:flex; flex-direction:column; justify-content:center;
+    padding-top:50px; padding-bottom:50px;
+    background:
+      radial-gradient(circle at 80% 10%, rgba(62,232,255,0.07), transparent 45%),
+      radial-gradient(circle at 10% 90%, rgba(57,255,143,0.06), transparent 45%);
+  }
+  .hero-tag{
+    font-family:var(--mono); font-size:12.5px; color:var(--amber);
+    border:1px solid var(--amber-dim); display:inline-block; padding:5px 12px;
+    margin-bottom:22px; letter-spacing:1px; background:rgba(255,179,71,0.05);
+  }
+  .hero-tag::before{ content:"● "; color:var(--amber); }
+
+  .glitch-wrap{ position:relative; margin-bottom:18px; }
+  .glitch{
+    font-family:var(--display); font-size:clamp(46px,9vw,108px);
+    line-height:0.95; letter-spacing:2px; color:var(--text);
+    text-transform:uppercase; position:relative; margin:0;
+  }
+  .glitch .hl{ color:var(--green); }
+  .glitch::before, .glitch::after{
+    content:attr(data-text); position:absolute; left:0; top:0; width:100%;
+    overflow:hidden; background:var(--bg); 
+  }
+  .glitch::before{
+    color:var(--cyan); clip-path: inset(0 0 0 0);
+    animation: glitchTop 4.5s infinite linear;
+    transform:translate(2px,0);
+  }
+  .glitch::after{
+    color:var(--red); clip-path: inset(0 0 0 0);
+    animation: glitchBot 4.5s infinite linear;
+    transform:translate(-2px,0);
+  }
+  @keyframes glitchTop{
+    0%,92%,100%{ clip-path: inset(0 0 100% 0); opacity:0; }
+    93%{ clip-path: inset(10% 0 60% 0); opacity:0.7; }
+    94%{ clip-path: inset(40% 0 20% 0); opacity:0.7; }
+    95%{ clip-path: inset(0 0 100% 0); opacity:0; }
+  }
+  @keyframes glitchBot{
+    0%,90%,100%{ clip-path: inset(100% 0 0 0); opacity:0; }
+    91%{ clip-path: inset(60% 0 5% 0); opacity:0.7; }
+    92.5%{ clip-path: inset(20% 0 50% 0); opacity:0.7; }
+    94%{ clip-path: inset(100% 0 0 0); opacity:0; }
+  }
+  .hero-sub{
+    font-family:var(--utility); font-size:clamp(14px,1.6vw,18px);
+    color:var(--text-dim); max-width:620px; line-height:1.6; margin:0 0 30px;
+  }
+  .hero-sub b{ color:var(--cyan); font-weight:600; }
+
+  .terminal{
+    background:var(--bg-panel); border:1px solid var(--border-bright);
+    max-width:660px; border-radius:6px; overflow:hidden;
+    box-shadow:0 0 0 1px rgba(57,255,143,0.05), 0 20px 60px -20px rgba(0,0,0,0.8);
+  }
+  .terminal-bar{
+    display:flex; align-items:center; gap:8px; padding:8px 12px;
+    background:var(--bg-panel-2); border-bottom:1px solid var(--border);
+  }
+  .terminal-bar span{ font-family:var(--utility); font-size:11px; color:var(--text-dim); margin-left:6px; letter-spacing:1px; }
+  .terminal-body{ padding:16px 18px; font-size:13.5px; min-height:120px; }
+  .terminal-body .prompt{ color:var(--green); }
+  .terminal-body .path{ color:var(--cyan); }
+  #typed-line{ color:var(--text); }
+  #type-cursor{ display:inline-block; width:8px; height:14px; background:var(--green); vertical-align:middle; animation: blink 0.9s steps(1) infinite; margin-left:2px; }
+
+  .hero-stats{ display:flex; gap:34px; margin-top:36px; flex-wrap:wrap; }
+  .hstat{ }
+  .hstat .n{ font-family:var(--display); font-size:34px; color:var(--green); letter-spacing:1px; }
+  .hstat .l{ font-family:var(--utility); font-size:11px; color:var(--text-dim); letter-spacing:2px; text-transform:uppercase; }
+
+  .scroll-hint{
+    position:absolute; bottom:18px; left:6vw; font-family:var(--utility);
+    font-size:11px; color:var(--text-dim); letter-spacing:2px; display:flex; align-items:center; gap:8px;
+  }
+  .scroll-hint .chev{ animation: chevbounce 1.6s infinite; color:var(--green); }
+  @keyframes chevbounce{ 0%,100%{ transform:translateY(0); } 50%{ transform:translateY(5px); } }
+
+  /* ===================== SKILLS ===================== */
+  .skills-grid{
+    display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr));
+    gap:14px;
+  }
+  .skill-card{
+    background:var(--bg-panel); border:1px solid var(--border);
+    padding:18px 18px 16px; position:relative; transition:border-color .2s, transform .2s;
+  }
+  .skill-card:hover{ border-color:var(--green-dim); transform:translateY(-3px); }
+  .skill-card .sk-head{ display:flex; justify-content:space-between; align-items:baseline; margin-bottom:10px; }
+  .skill-card .sk-name{ font-family:var(--utility); font-weight:700; font-size:14.5px; color:var(--text); letter-spacing:0.5px; }
+  .skill-card .sk-pct{ font-family:var(--mono); font-size:12px; color:var(--amber); }
+  .meter{ height:5px; background:var(--border); position:relative; overflow:hidden; }
+  .meter i{ position:absolute; left:0; top:0; bottom:0; background:linear-gradient(90deg, var(--green-dim), var(--green)); }
+  .skill-card .sk-cat{ font-family:var(--mono); font-size:10.5px; color:var(--text-dim); margin-top:10px; letter-spacing:0.5px; }
+
+  /* ===================== EXPERIENCE TIMELINE ===================== */
+  .timeline{ position:relative; padding-left:30px; border-left:1px solid var(--border-bright); }
+  .tl-item{ position:relative; padding-bottom:42px; }
+  .tl-item:last-child{ padding-bottom:0; }
+  .tl-dot{
+    position:absolute; left:-36px; top:4px; width:13px; height:13px; border-radius:50%;
+    background:var(--bg); border:2px solid var(--green); box-shadow:0 0 10px rgba(57,255,143,0.5);
+  }
+  .tl-item.current .tl-dot{ background:var(--green); }
+  .tl-head{ display:flex; flex-wrap:wrap; align-items:baseline; gap:10px; margin-bottom:4px; }
+  .tl-role{ font-family:var(--utility); font-weight:700; font-size:18px; color:var(--text); }
+  .tl-tag{
+    font-family:var(--mono); font-size:11px; color:var(--bg); background:var(--green);
+    padding:2px 8px; letter-spacing:0.5px;
+  }
+  .tl-org{ font-family:var(--mono); font-size:13px; color:var(--cyan); margin-bottom:2px; }
+  .tl-date{ font-family:var(--mono); font-size:11.5px; color:var(--text-dim); margin-bottom:12px; letter-spacing:0.5px; }
+  .tl-list{ margin:0; padding-left:18px; color:var(--text-dim); font-size:13.5px; line-height:1.75; }
+  .tl-list li::marker{ color:var(--green-dim); }
+  .tl-list b{ color:var(--text); font-weight:600; }
+  .tl-toggle{
+    margin-top:10px; background:none; border:1px solid var(--border-bright); color:var(--cyan);
+    font-family:var(--utility); font-size:11px; letter-spacing:1px; padding:5px 12px; cursor:pointer;
+    text-transform:uppercase; transition:all .2s;
+  }
+  .tl-toggle:hover{ background:var(--cyan); color:#000; }
+  .tl-extra{ display:none; }
+  .tl-extra.open{ display:block; }
+
+  /* ===================== PROJECTS ===================== */
+  .proj-grid{
+    display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:18px;
+  }
+  .proj-card{
+    background:var(--bg-panel); border:1px solid var(--border);
+    padding:22px; transition:border-color .2s, transform .2s; position:relative; overflow:hidden;
+  }
+  .proj-card::before{
+    content:""; position:absolute; top:0; left:0; width:3px; height:0; background:var(--green);
+    transition:height .25s;
+  }
+  .proj-card:hover::before{ height:100%; }
+  .proj-card:hover{ border-color:var(--green-dim); transform:translateY(-4px); }
+  .proj-id{ font-family:var(--mono); font-size:11px; color:var(--amber); letter-spacing:1px; margin-bottom:10px; }
+  .proj-title{ font-family:var(--utility); font-weight:700; font-size:16.5px; color:var(--text); margin-bottom:10px; }
+  .proj-desc{ font-family:var(--mono); font-size:12.5px; color:var(--text-dim); line-height:1.65; margin-bottom:14px; }
+  .proj-stack{ display:flex; flex-wrap:wrap; gap:6px; }
+  .proj-stack span{
+    font-family:var(--mono); font-size:10.5px; color:var(--cyan); border:1px solid var(--cyan-dim);
+    padding:2px 7px; border-radius:3px;
+  }
+
+  /* ===================== CERTS ===================== */
+  .cert-row{ display:flex; gap:16px; flex-wrap:wrap; }
+  .cert-chip{
+    display:flex; align-items:center; gap:10px; background:var(--bg-panel);
+    border:1px solid var(--border-bright); padding:14px 18px;
+  }
+  .cert-chip .ic{ color:var(--amber); font-size:18px; }
+  .cert-chip .cn{ font-family:var(--utility); font-weight:700; font-size:14px; color:var(--text); }
+  .cert-chip .cs{ font-family:var(--mono); font-size:11px; color:var(--text-dim); }
+
+  /* ===================== CONTACT ===================== */
+  .contact-wrap{ display:grid; grid-template-columns:1fr 1.3fr; gap:36px; }
+  @media (max-width:840px){ .contact-wrap{ grid-template-columns:1fr; } }
+  .contact-info p{ font-family:var(--mono); font-size:13.5px; color:var(--text-dim); line-height:1.8; }
+  .info-row{ display:flex; align-items:center; gap:10px; margin-bottom:14px; font-family:var(--mono); font-size:13.5px; }
+  .info-row .k{ color:var(--green); width:90px; flex-shrink:0; }
+  .info-row a{ color:var(--cyan); text-decoration:none; border-bottom:1px dashed var(--cyan-dim); }
+  .info-row a:hover{ color:var(--amber); }
+
+  .term2{
+    background:#040605; border:1px solid var(--border-bright); border-radius:6px; overflow:hidden;
+    box-shadow:0 20px 60px -20px rgba(0,0,0,0.8);
+  }
+  .term2-bar{ display:flex; align-items:center; gap:8px; padding:8px 12px; background:var(--bg-panel-2); border-bottom:1px solid var(--border); }
+  .term2-bar span{ font-family:var(--utility); font-size:11px; color:var(--text-dim); margin-left:6px; }
+  #term2-out{
+    padding:16px 16px 0; height:280px; overflow-y:auto; font-size:13px; line-height:1.6;
+  }
+  #term2-out div{ margin-bottom:6px; white-space:pre-wrap; word-break:break-word; }
+  .o-prompt{ color:var(--green); }
+  .o-path{ color:var(--cyan); }
+  .o-resp{ color:var(--text-dim); }
+  .o-err{ color:var(--red); }
+  .o-amber{ color:var(--amber); }
+  .term2-input-row{
+    display:flex; align-items:center; gap:8px; padding:12px 16px; border-top:1px solid var(--border);
+  }
+  .term2-input-row .pmt{ color:var(--green); font-family:var(--mono); font-size:13px; }
+  #term2-input{
+    flex:1; background:transparent; border:none; outline:none; color:var(--text);
+    font-family:var(--mono); font-size:13px; caret-color:var(--green);
+  }
+  .help-hint{ font-family:var(--mono); font-size:11px; color:var(--text-dim); margin-top:8px; }
+  .help-hint b{ color:var(--amber); }
+
+  footer{
+    border-top:1px solid var(--border); padding:26px 6vw; text-align:center;
+    font-family:var(--mono); font-size:11.5px; color:var(--text-dim); letter-spacing:0.5px;
+  }
+  footer b{ color:var(--green); }
+
+  @media (prefers-reduced-motion: reduce){
+    .glitch::before,.glitch::after, .pulse-dot, .scroll-hint .chev, #type-cursor, #boot-cursor{ animation:none !important; }
+  }
+
+  a:focus-visible, button:focus-visible, input:focus-visible{
+    outline:2px solid var(--cyan); outline-offset:2px;
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ BOOT SCREEN ============ -->
+<div id="boot">
+  <div id="boot-log"></div>
+</div>
+
+<div class="crt-overlay"></div>
+
+<!-- ============ MAIN APP ============ -->
+<div id="app">
+
+  <nav class="navbar">
+    <div class="nav-left">
+      <div class="traffic"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span></div>
+      <div class="nav-title">root<b>@</b>vasanth-netsec :: ~</div>
+    </div>
+    <div class="nav-links">
+      <a href="#skills">skills</a>
+      <a href="#experience">exp</a>
+      <a href="#projects">projects</a>
+      <a href="#certs">certs</a>
+      <a href="#contact">contact</a>
+    </div>
+    <div class="nav-right">
+      <div class="status-pill"><span class="pulse-dot"></span>ONLINE</div>
+      <div id="clock">00:00:00</div>
+    </div>
+  </nav>
+
+  <!-- ============ HERO ============ -->
+  <section class="hero" id="top">
+    <div class="hero-tag">SESSION ESTABLISHED &mdash; COIMBATORE, IN</div>
+    <div class="glitch-wrap">
+      <h1 class="glitch" data-text="VASANTH KADARKARAI">VASANTH <span class="hl">KADARKARAI</span></h1>
+    </div>
+    <p class="hero-sub">
+      Network &amp; Security Technical Specialist &mdash; <b>10 years</b> hardening firewalls, load balancers, switching fabric
+      and wireless infrastructure for enterprise &amp; hospitality environments. PCNSE-certified. Zero tolerance for downtime.
+    </p>
+
+    <div class="terminal">
+      <div class="terminal-bar">
+        <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+        <span>guest@portfolio:~$ whoami</span>
+      </div>
+      <div class="terminal-body">
+        <span class="prompt">root@netsec</span>:<span class="path">~$</span> <span id="typed-line"></span><span id="type-cursor"></span>
+      </div>
+    </div>
+
+    <div class="hero-stats">
+      <div class="hstat"><div class="n">10+</div><div class="l">years in network sec</div></div>
+      <div class="hstat"><div class="n">5</div><div class="l">orgs / 6 roles</div></div>
+      <div class="hstat"><div class="n">100%</div><div class="l">uptime delivered</div></div>
+      <div class="hstat"><div class="n">2</div><div class="l">certifications</div></div>
+    </div>
+
+    <div class="scroll-hint"><span class="chev">▾</span> SCROLL TO DECRYPT MORE</div>
+  </section>
+
+  <!-- ============ SKILLS ============ -->
+  <section id="skills">
+    <div class="eyebrow">SYS_SKILLS.DAT<div class="line"></div></div>
+    <h2 class="sec-title">CORE <span>STACK</span></h2>
+    <div class="skills-grid" id="skills-grid"></div>
+  </section>
+
+  <!-- ============ EXPERIENCE ============ -->
+  <section id="experience">
+    <div class="eyebrow">PROC_HISTORY.LOG<div class="line"></div></div>
+    <h2 class="sec-title">EXPERIENCE <span>TIMELINE</span></h2>
+    <div class="timeline" id="timeline"></div>
+  </section>
+
+  <!-- ============ PROJECTS ============ -->
+  <section id="projects">
+    <div class="eyebrow">DEPLOYED_MODULES<div class="line"></div></div>
+    <h2 class="sec-title">FIELD <span>OPERATIONS</span></h2>
+    <div class="proj-grid" id="proj-grid"></div>
+  </section>
+
+  <!-- ============ CERTS ============ -->
+  <section id="certs">
+    <div class="eyebrow">VERIFIED_CREDENTIALS<div class="line"></div></div>
+    <h2 class="sec-title">CERTS &amp; <span>EDUCATION</span></h2>
+    <div class="cert-row">
+      <div class="cert-chip"><span class="ic">&#9670;</span><div><div class="cn">PCNSE</div><div class="cs">Palo Alto Networks Certified Security Engineer</div></div></div>
+      <div class="cert-chip"><span class="ic">&#9670;</span><div><div class="cn">AWS Certified Cloud Practitioner (AWS-900)</div><div class="cs">Amazon Web Services</div></div></div>
+      <div class="cert-chip"><span class="ic">&#9670;</span><div><div class="cn">B.E. &mdash; Computer Science &amp; Engineering</div><div class="cs">CGPA 6.16</div></div></div>
+    </div>
+  </section>
+
+  <!-- ============ CONTACT ============ -->
+  <section id="contact">
+    <div class="eyebrow">OPEN_SOCKET<div class="line"></div></div>
+    <h2 class="sec-title">ESTABLISH <span>CONTACT</span></h2>
+    <div class="contact-wrap">
+      <div class="contact-info">
+        <p>Open to Technical Specialist / Network Security Engineer roles. Drop a line below, or reach out directly:</p>
+        <div class="info-row"><span class="k">PHONE</span><a href="tel:+919597890326">+91 9597890326</a></div>
+        <div class="info-row"><span class="k">EMAIL</span><a href="mailto:kadarkarai.vasanth@gmail.com">kadarkarai.vasanth@gmail.com</a></div>
+        <div class="info-row"><span class="k">LOCATION</span><span>Coimbatore, India</span></div>
+        <div class="info-row"><span class="k">LINKEDIN</span><a href="https://www.linkedin.com/in/vasanthkadarkarai1991linkedin" target="_blank" rel="noopener">/in/vasanth-kadarkarai</a></div>
+        <p class="help-hint">Try the terminal &rarr; type <b>help</b> for a list of commands.</p>
+      </div>
+      <div class="term2">
+        <div class="term2-bar">
+          <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+          <span>contact-shell &mdash; bash</span>
+        </div>
+        <div id="term2-out"></div>
+        <div class="term2-input-row">
+          <span class="pmt">guest@netsec:~$</span>
+          <input id="term2-input" type="text" autocomplete="off" spellcheck="false" placeholder="type 'help'" />
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <span class="o-resp">[ EOF ]</span> &mdash; built with <b>JetBrains Mono</b> / <b>Bebas Neue</b> / <b>Oxanium</b> &mdash; &copy; <span id="year"></span> Vasanth Kadarkarai
+  </footer>
+
+</div>
+
+<script>
+/* ============================================================
+   BOOT SEQUENCE
+   ============================================================ */
+const bootLines = [
+  "NETSEC-BIOS (C) 1991-" + new Date().getFullYear() + ", Vasanth Industries",
+  "CPU: Human Network Engineer v10.0 ............... [ OK ]",
+  "Initializing security subsystems...",
+  "  Loading PaloAlto.drv ............................ [ OK ]",
+  "  Loading FortiGate.drv ........................... [ OK ]",
+  "  Loading Forcepoint.drv .......................... [ OK ]",
+  "  Loading F5-BIGIP-LTM.sys ........................ [ OK ]",
+  "  Loading Zscaler-ZIA.sys ......................... [ OK ]",
+  "  Loading Cisco-IOS.sys / Aruba-OS.sys ............ [ OK ]",
+  "  Mounting Infoblox-DDI volume .................... [ OK ]",
+  "Checking uptime guarantee ......................... [ 100% ]",
+  "Verifying credentials: PCNSE, AWS-900 ............. [ VERIFIED ]",
+  "10 years experience detected ...................... [ LOADED ]",
+  "",
+  "Booting VASANTH_OS v10.2026 ...",
+];
+
+const bootLog = document.getElementById('boot-log');
+let li = 0;
+function bootStep(){
+  if(li < bootLines.length){
+    const div = document.createElement('div');
+    div.className = 'boot-line';
+    let text = bootLines[li];
+    if(text.includes('[ OK ]')) div.classList.add('boot-ok');
+    if(text.includes('VERIFIED') || text.includes('LOADED')) div.classList.add('boot-ok');
+    div.textContent = text;
+    bootLog.appendChild(div);
+    li++;
+    setTimeout(bootStep, 70 + Math.random()*60);
+  } else {
+    const cursorDiv = document.createElement('div');
+    cursorDiv.innerHTML = '<span id="boot-cursor"></span>';
+    bootLog.appendChild(cursorDiv);
+    setTimeout(finishBoot, 550);
+  }
+}
+function finishBoot(){
+  const boot = document.getElementById('boot');
+  boot.classList.add('hide');
+  setTimeout(()=>{
+    boot.style.display = 'none';
+    document.getElementById('app').classList.add('show');
+    startTyping();
+  }, 480);
+}
+setTimeout(bootStep, 200);
+
+/* ============================================================
+   LIVE CLOCK
+   ============================================================ */
+function tickClock(){
+  const d = new Date();
+  const hh = String(d.getHours()).padStart(2,'0');
+  const mm = String(d.getMinutes()).padStart(2,'0');
+  const ss = String(d.getSeconds()).padStart(2,'0');
+  document.getElementById('clock').textContent = hh+':'+mm+':'+ss+' IST';
+}
+tickClock();
+setInterval(tickClock, 1000);
+document.getElementById('year').textContent = new Date().getFullYear();
+
+/* ============================================================
+   HERO TYPING TERMINAL
+   ============================================================ */
+const typedTarget = "Technical Specialist // Network & Security Engineer. 10y uptime, zero excuses.";
+function startTyping(){
+  const el = document.getElementById('typed-line');
+  let i = 0;
+  function step(){
+    if(i <= typedTarget.length){
+      el.textContent = typedTarget.slice(0,i);
+      i++;
+      setTimeout(step, 28);
+    }
+  }
+  step();
+}
+
+/* ============================================================
+   SKILLS DATA
+   ============================================================ */
+const skills = [
+  {name:"Palo Alto / FortiGate FW", pct:95, cat:"FIREWALL"},
+  {name:"Forcepoint / Checkpoint", pct:80, cat:"FIREWALL"},
+  {name:"F5 BIG-IP LTM", pct:88, cat:"LOAD BALANCING"},
+  {name:"Cisco Routing & Switching", pct:92, cat:"NETWORK"},
+  {name:"Aruba / Cisco Wireless", pct:85, cat:"WIRELESS"},
+  {name:"Zscaler ZIA", pct:82, cat:"CLOUD SECURITY"},
+  {name:"Infoblox DDI (DNS/DHCP/IPAM)", pct:88, cat:"NETWORK SERVICES"},
+  {name:"Netscaler", pct:75, cat:"LOAD BALANCING"},
+  {name:"VLAN / Port-Channel Design", pct:90, cat:"NETWORK"},
+  {name:"Incident & Change Mgmt (P1/P2)", pct:93, cat:"OPERATIONS"},
+  {name:"SolarWinds / Syslog / SNMP", pct:80, cat:"MONITORING"},
+  {name:"ServiceNow / CMDB", pct:85, cat:"TOOLING"},
+];
+const grid = document.getElementById('skills-grid');
+skills.forEach(s=>{
+  const card = document.createElement('div');
+  card.className = 'skill-card';
+  card.innerHTML = `
+    <div class="sk-head"><span class="sk-name">${s.name}</span><span class="sk-pct">${s.pct}%</span></div>
+    <div class="meter"><i style="width:0%" data-pct="${s.pct}"></i></div>
+    <div class="sk-cat">${s.cat}</div>
+  `;
+  grid.appendChild(card);
+});
+const meterObserver = new IntersectionObserver((entries)=>{
+  entries.forEach(e=>{
+    if(e.isIntersecting){
+      const bar = e.target.querySelector('i');
+      bar.style.transition = 'width 1s ease';
+      bar.style.width = bar.dataset.pct + '%';
+      meterObserver.unobserve(e.target);
+    }
+  });
+},{threshold:0.3});
+document.querySelectorAll('.skill-card').forEach(c=>meterObserver.observe(c));
+
+/* ============================================================
+   EXPERIENCE TIMELINE DATA
+   ============================================================ */
+const timeline = [
+  {
+    role:"Technical Specialist", org:"HCL Technologies", date:"Mar 2024 — Present", current:true,
+    summary:[
+      "<b>High-availability ops:</b> 24/7 mission-critical support, 100% uptime across global client projects.",
+      "<b>Firewall architecture:</b> Palo Alto, FortiGate, Checkpoint, Forcepoint — policies, NAT, VPN tunnels.",
+      "<b>Load balancing:</b> F5 BIG-IP LTM, iRules for reverse proxy, RDP & ACL configuration."
+    ],
+    extra:[
+      "<b>Cloud security:</b> Zscaler ZIA profile management, device/region-level PAC files.",
+      "<b>Incident & change mgmt:</b> Real-time P1/P2 troubleshooting and complex change execution.",
+      "<b>Switching & wireless:</b> Cisco/Aruba routing, VLAN segmentation, Aruba & Cisco wireless controllers/APs.",
+      "<b>Infoblox:</b> Enterprise IPAM — internal/external DNS, DHCP subnet scopes.",
+      "<b>Audit & governance:</b> Internal network audits, vulnerability remediation, IOS upgrades, CMDB accuracy."
+    ]
+  },
+  {
+    role:"Network Analyst", org:"Accenture Solutions Pvt Ltd (Direct Employee)", date:"Aug 2021 — Mar 2024",
+    summary:[
+      "Configured &amp; optimized L2/L3 switches, routers, firewalls and wireless controllers to org standard.",
+      "Engineered VLAN &amp; port-channel design for segment isolation and high availability.",
+      "Led quarterly resiliency drills — simulated failovers to validate redundancy."
+    ],
+    extra:[
+      "Monitored real-time alarms, performed deep-dive syslog analysis to isolate root cause.",
+      "Delivered first-level network support; cross-functional troubleshooting with L2/L3 teams.",
+      "Owned hardware deployment lifecycle — switches, CCTVs, peripheral network assets.",
+      "Managed end-to-end incident lifecycle via Trouble Tickets to verified resolution.",
+      "Coordinated vendor/site-engineer dispatch for hardware replacement & deadlock resolution.",
+      "Conducted monthly physical data-center audits and remediation tracking."
+    ]
+  },
+  {
+    role:"Network Associate", org:"Accenture Solutions Pvt Ltd (Deputation via Team Lease Digital)", date:"Nov 2019 — Aug 2021",
+    summary:[
+      "Configured &amp; troubleshot Palo Alto and FortiGate firewalls.",
+      "Deployed switches &amp; access points; VLAN/port-channel config to org standard.",
+      "Ran Wi-Fi signal audits across guest rooms using analyzer tooling."
+    ],
+    extra:[
+      "Assigned isolated VLANs for CCTV/IoT port provisioning &amp; security hardening.",
+      "Implemented SNMP/Syslog alarm monitoring for real-time hardware alerts.",
+      "Conducted monthly physical DC audits — racks, cabling, PDU loads, cooling systems."
+    ]
+  },
+  {
+    role:"IT Administrator", org:"Quess Corp Limited", date:"Oct 2018 — Oct 2019",
+    summary:[
+      "Configured &amp; troubleshot Palo Alto and FortiGate firewalls.",
+      "Maintained switches, desktops, network printers and scanners.",
+      "Diagnosed and resolved LAN connectivity issues."
+    ],
+    extra:[]
+  },
+  {
+    role:"System Maintenance Engineer", org:"Arjun College of Technology", date:"Feb 2017 — May 2018",
+    summary:["Network equipment configuration, desktop support, and LAN troubleshooting."],
+    extra:[]
+  },
+  {
+    role:"System Maintenance Engineer", org:"Luxeware Technologies", date:"Aug 2015 — Dec 2016",
+    summary:[
+      "Configured &amp; troubleshot switches and desktops.",
+      "Deployed and maintained network printers, scanners and LAN connectivity."
+    ],
+    extra:[]
+  },
+];
+
+const tlContainer = document.getElementById('timeline');
+timeline.forEach((item, idx)=>{
+  const div = document.createElement('div');
+  div.className = 'tl-item' + (item.current ? ' current' : '');
+  const extraId = 'extra-'+idx;
+  div.innerHTML = `
+    <div class="tl-dot"></div>
+    <div class="tl-head">
+      <span class="tl-role">${item.role}</span>
+      ${item.current ? '<span class="tl-tag">ACTIVE</span>' : ''}
+    </div>
+    <div class="tl-org">${item.org}</div>
+    <div class="tl-date">${item.date}</div>
+    <ul class="tl-list">${item.summary.map(s=>'<li>'+s+'</li>').join('')}</ul>
+    ${item.extra.length ? `
+      <ul class="tl-list tl-extra" id="${extraId}">${item.extra.map(s=>'<li>'+s+'</li>').join('')}</ul>
+      <button class="tl-toggle" data-target="${extraId}">+ expand log</button>
+    ` : ''}
+  `;
+  tlContainer.appendChild(div);
+});
+document.querySelectorAll('.tl-toggle').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    const target = document.getElementById(btn.dataset.target);
+    target.classList.toggle('open');
+    btn.textContent = target.classList.contains('open') ? '- collapse log' : '+ expand log';
+  });
+});
+
+/* ============================================================
+   PROJECTS / FIELD OPERATIONS DATA
+   ============================================================ */
+const projects = [
+  {
+    id:"OP-01", title:"Global Firewall Hardening",
+    desc:"Configured & maintained Palo Alto, FortiGate, Checkpoint and Forcepoint security policies, NAT rules and VPN tunnels across 24/7 global client infrastructure.",
+    stack:["Palo Alto","FortiGate","Checkpoint","Forcepoint","VPN"]
+  },
+  {
+    id:"OP-02", title:"F5 LTM Traffic Engineering",
+    desc:"Deployed and optimized F5 BIG-IP LTM with custom iRules for reverse proxy, RDP and ACL configuration, securing infrastructure access at scale.",
+    stack:["F5 BIG-IP","iRules","LTM","ACL"]
+  },
+  {
+    id:"OP-03", title:"Zscaler Cloud Policy Rollout",
+    desc:"Managed Zscaler Internet Access (ZIA) profiles, modifying device- and region-level PAC files to govern URL filtering and public IP access.",
+    stack:["Zscaler ZIA","PAC Files","Cloud Security"]
+  },
+  {
+    id:"OP-04", title:"Enterprise IPAM via Infoblox",
+    desc:"Controlled enterprise IPAM infrastructure — managing internal/external DNS entries and DHCP subnet scopes across the org footprint.",
+    stack:["Infoblox","DNS","DHCP","IPAM"]
+  },
+  {
+    id:"OP-05", title:"Wireless Fleet Optimization",
+    desc:"Configured and optimized Aruba & Cisco Wireless Network Controllers and Access Points to maintain seamless connectivity, backed by on-site signal audits.",
+    stack:["Aruba","Cisco WLC","Wi-Fi Analyzer"]
+  },
+  {
+    id:"OP-06", title:"Network Resiliency Drills",
+    desc:"Led quarterly failover simulations across switches, routers and firewalls to validate redundancy and guarantee continuous business operations.",
+    stack:["Cisco IOS","Failover","VLAN","Redundancy"]
+  },
+];
+const projGrid = document.getElementById('proj-grid');
+projects.forEach(p=>{
+  const card = document.createElement('div');
+  card.className = 'proj-card';
+  card.innerHTML = `
+    <div class="proj-id">${p.id}</div>
+    <div class="proj-title">${p.title}</div>
+    <div class="proj-desc">${p.desc}</div>
+    <div class="proj-stack">${p.stack.map(s=>'<span>'+s+'</span>').join('')}</div>
+  `;
+  projGrid.appendChild(card);
+});
+
+/* ============================================================
+   CONTACT TERMINAL
+   ============================================================ */
+const out = document.getElementById('term2-out');
+const input = document.getElementById('term2-input');
+
+function printLine(html, cls){
+  const d = document.createElement('div');
+  if(cls) d.className = cls;
+  d.innerHTML = html;
+  out.appendChild(d);
+  out.scrollTop = out.scrollHeight;
+}
+
+function printPrompt(cmd){
+  printLine(`<span class="o-prompt">guest@netsec</span>:<span class="o-path">~$</span> ${cmd}`);
+}
+
+const commands = {
+  help: ()=>{
+    printLine(`<span class="o-amber">AVAILABLE COMMANDS:</span>`, );
+    printLine(`  whoami        about Vasanth`);
+    printLine(`  skills        list core competencies`);
+    printLine(`  contact       show contact details`);
+    printLine(`  certs         show certifications`);
+    printLine(`  experience    print years of experience`);
+    printLine(`  clear         clear the terminal`);
+    printLine(`  sudo hire-me  initiate hiring sequence`);
+  },
+  whoami: ()=>{
+    printLine(`Vasanth Kadarkarai — Technical Specialist, Network &amp; Security. 10 years securing enterprise &amp; hospitality networks.`);
+  },
+  skills: ()=>{
+    printLine(`Firewall(PaloAlto/FortiGate/Forcepoint) · F5 LTM · Cisco R&amp;S · Aruba/Cisco WLAN · Zscaler · Infoblox DDI · ServiceNow`);
+  },
+  contact: ()=>{
+    printLine(`phone: +91 9597890326`);
+    printLine(`email: <a href="mailto:kadarkarai.vasanth@gmail.com" style="color:var(--cyan)">kadarkarai.vasanth@gmail.com</a>`);
+    printLine(`location: Coimbatore, India`);
+  },
+  certs: ()=>{
+    printLine(`PCNSE (Palo Alto Networks) · AWS-900 (AWS Cloud Practitioner)`);
+  },
+  experience: ()=>{
+    printLine(`10 years across HCL Technologies, Accenture (x2), Quess Corp, Arjun College of Technology, Luxeware Technologies.`);
+  },
+  clear: ()=>{
+    out.innerHTML = '';
+  },
+  "sudo hire-me": ()=>{
+    printLine(`<span class="o-amber">[sudo]</span> password for guest: ********`, );
+    setTimeout(()=>{
+      printLine(`<span class="o-resp">Access granted.</span> Initiating contact sequence... opening mail client.`);
+      window.location.href = "mailto:kadarkarai.vasanth@gmail.com?subject=Opportunity for Vasanth Kadarkarai";
+    }, 500);
+  }
+};
+
+function bootIntro(){
+  printLine(`<span class="o-resp">Connected to root@netsec. Type <span class="o-amber">help</span> to see available commands.</span>`);
+}
+bootIntro();
+
+input.addEventListener('keydown', (e)=>{
+  if(e.key === 'Enter'){
+    const raw = input.value.trim();
+    if(raw.length === 0) return;
+    printPrompt(raw);
+    const cmd = raw.toLowerCase();
+    if(commands[cmd]){
+      commands[cmd]();
+    } else {
+      printLine(`bash: ${escapeHtml(raw)}: command not found — try <span class="o-amber">help</span>`, 'o-err');
+    }
+    input.value = '';
+  }
+});
+
+function escapeHtml(str){
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+/* Keep input focused when clicking anywhere in the terminal */
+document.querySelector('.term2').addEventListener('click', ()=> input.focus());
+
+/* Smooth scroll for nav links */
+document.querySelectorAll('.nav-links a').forEach(a=>{
+  a.addEventListener('click', (e)=>{
+    e.preventDefault();
+    const target = document.querySelector(a.getAttribute('href'));
+    if(target) target.scrollIntoView({behavior:'smooth', block:'start'});
+  });
+});
+</script>
+
+</body>
+</html>
